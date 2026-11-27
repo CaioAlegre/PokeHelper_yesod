@@ -362,221 +362,480 @@ getEspecieSugerirR = do
 -- ==========================================
 -- 3. PLANEJADOR DE BREEDING + ETAPAS (CRUD)
 -- ==========================================
+buscarNomeEspecie :: [Entity EspecieCache] -> EspecieCacheId -> Text
+buscarNomeEspecie listaEsp eidAlvo =
+    case [ T.toTitle (especieCacheNome e) | Entity eid e <- listaEsp, eid == eidAlvo ] of
+        (nome:_) -> nome
+        []       -> "Especie #" <> T.pack (show (fromSqlKey eidAlvo))
 getBreedingR :: Handler Html
 getBreedingR = do
     treinadores <- runDB $ selectList [] [Asc TreinadorNome]
-    especies <- runDB $ selectList [] [Asc EspecieCacheNumeroPokedex]    
+    especies <- runDB $ selectList [] [Asc EspecieCacheNumeroPokedex]
     projetos <- runDB $ selectList [] [Desc ProjetoBreedingId]
     defaultLayout $ do
         setTitle "Planejador de Breeding"
         [whamlet|
             <h1>Projetos de Breeding (2x31 a 5x31 / 6x31)
-            <form method=post action=@{BreedingR} .form-grid>
-                <select name=treinadorId required>
-                    <option value="">Treinador...
-                    $forall Entity tid t <- treinadores
-                        <option value=#{fromSqlKey tid}>#{treinadorNome t}
-                <div .autocomplete-box>
-                    <input type=text id="pokemon-busca" placeholder="Digite o Pokémon (ex: ch)..." autocomplete="off">
-                    <input type=hidden name="especieId" id="pokemon-especie-id" required>
-                    <div id="pokemon-sugestoes" .sugestoes-lista>
-                <input type=text name=naturezaAlvo placeholder="Natureza (ex: Jolly / Timid)" required>
-                <div .iv-panel>
-                    <div .iv-panel-title>IVs Alvo (PokeMMO — 0 a 31)
-                    <div .iv-row>
-                        <label for="iv-hp">IV HP:
-                        <input type=number id="iv-hp" .iv-input min="0" max="31" value="31">
-                    <div .iv-row>
-                        <label for="iv-atk">IV Ataque:
-                        <input type=number id="iv-atk" .iv-input min="0" max="31" value="31">
-                    <div .iv-row>
-                        <label for="iv-def">IV Defesa:
-                        <input type=number id="iv-def" .iv-input min="0" max="31" value="31">
-                    <div .iv-row>
-                        <label for="iv-spa">IV Atq. Esp:
-                        <input type=number id="iv-spa" .iv-input min="0" max="31" value="0">
-                    <div .iv-row>
-                        <label for="iv-spd">IV Def. Esp:
-                        <input type=number id="iv-spd" .iv-input min="0" max="31" value="31">
-                    <div .iv-row>
-                        <label for="iv-spe">IV Velo:
-                        <input type=number id="iv-spe" .iv-input min="0" max="31" value="31">
-                    <div .iv-row .iv-total-row>
-                        <label>Total:
-                        <div id="iv-total-box" .iv-total-display>186 / 186
-                    <input type=hidden name=ivsAlvo id="ivs-alvo-hidden" value="31/31/31/0/31/31">
-                <input type=number name=orcamentoEstimado placeholder="Orçamento ($ Pokeyen)" required>
-                <button type=submit>Criar Projeto de Breeding
-                
+            <form method=post action=@{BreedingR} id="form-breeding" .breeding-card-form>
+                <div .breeding-form-grid>
+                    <div .campo-grupo>
+                        <label for="select-treinador">Treinador
+                        <select id="select-treinador" name=treinadorId required>
+                            $forall Entity tid t <- treinadores
+                                <option value=#{fromSqlKey tid}>#{treinadorNome t}
+
+                    <div .campo-grupo>
+                        <label for="input-pokemon-breeding">Pokemon Alvo (Gen 1-5)
+                        <div .autocomplete-box>
+                            <input type=text id="input-pokemon-breeding" name=pokemonNome placeholder="Digite ou escolha (ex: garchomp, pikachu)..." autocomplete="off" list="lista-especies-salvas" required>
+                            <input type=hidden name=especieId id="breeding-especie-id">
+                            <datalist id="lista-especies-salvas">
+                                $forall Entity eid e <- especies
+                                    <option value=#{especieCacheNome e} data-id=#{show (fromSqlKey eid)}>##{especieCacheNumeroPokedex e} - #{T.toTitle (especieCacheNome e)}
+                            <div id="breeding-pokemon-sugestoes" .sugestoes-lista>
+                        <div id="breeding-pokemon-preview" .pokemon-preview-box>
+                            <img id="breeding-preview-img" src="" alt="Preview" width=40 height=40 style="display:none;image-rendering:pixelated;">
+                            <span id="breeding-preview-texto">Nenhum Pokemon selecionado
+
+                    <div .campo-grupo>
+                        <label for="select-natureza">Natureza
+                        <select id="select-natureza" name=naturezaAlvo>
+                            <option value="Nenhuma">Nenhuma / Qualquer
+                            <option value="Adamant">Adamant (+Atk, -SpA)
+                            <option value="Bashful">Bashful (Neutra)
+                            <option value="Bold">Bold (+Def, -Atk)
+                            <option value="Brave">Brave (+Atk, -Spe)
+                            <option value="Calm">Calm (+SpD, -Atk)
+                            <option value="Careful">Careful (+SpD, -SpA)
+                            <option value="Docile">Docile (Neutra)
+                            <option value="Gentle">Gentle (+SpD, -Def)
+                            <option value="Hardy">Hardy (Neutra)
+                            <option value="Hasty">Hasty (+Spe, -Def)
+                            <option value="Impish">Impish (+Def, -SpA)
+                            <option value="Jolly">Jolly (+Spe, -SpA)
+                            <option value="Lax">Lax (+Def, -SpD)
+                            <option value="Lonely">Lonely (+Atk, -Def)
+                            <option value="Mild">Mild (+SpA, -Def)
+                            <option value="Modest">Modest (+SpA, -Atk)
+                            <option value="Naive">Naive (+Spe, -SpD)
+                            <option value="Naughty">Naughty (+Atk, -SpD)
+                            <option value="Quiet">Quiet (+SpA, -Spe)
+                            <option value="Quirky">Quirky (Neutra)
+                            <option value="Rash">Rash (+SpA, -SpD)
+                            <option value="Relaxed">Relaxed (+Def, -Spe)
+                            <option value="Sassy">Sassy (+SpD, -Spe)
+                            <option value="Serious">Serious (Neutra)
+                            <option value="Timid">Timid (+Spe, -Atk)
+
+                <div .breeding-mid-row>
+                    <div .ivs-box>
+                        <div .ivs-header>
+                            <strong>IVs Alvo (0 a 31)
+                            <div .ivs-presets>
+                                <button type=button id="btn-preset-fisico">5x31 Fisico (0 SpA)
+                                <button type=button id="btn-preset-especial">5x31 Especial (0 Atk)
+                        <div .ivs-grid-6>
+                            <label>HP
+                                <input type=number id="iv-hp" name=ivHp min=0 max=31 value=31 required>
+                            <label>Atk
+                                <input type=number id="iv-atk" name=ivAtk min=0 max=31 value=31 required>
+                            <label>Def
+                                <input type=number id="iv-def" name=ivDef min=0 max=31 value=31 required>
+                            <label>SpA
+                                <input type=number id="iv-spa" name=ivSpa min=0 max=31 value=0 required>
+                            <label>SpD
+                                <input type=number id="iv-spd" name=ivSpd min=0 max=31 value=31 required>
+                            <label>Spe
+                                <input type=number id="iv-spe" name=ivSpe min=0 max=31 value=31 required>
+                        <div .ivs-resumo>
+                            <span>Total: <strong id="iv-total-valor">155</strong> / 186
+                            <span>Alvo: <strong id="iv-alvo-label">5x31</strong>
+                        <input type=hidden name=ivsAlvo id="ivs-alvo-hidden" value="31/31/31/0/31/31">
+
+                    <div .orcamento-box>
+                        <label for="input-orcamento">Orcamento ($ Pokeyen)
+                        <input type=number id="input-orcamento" name=orcamentoEstimado min=0 step=1000 value=120000 required>
+                        <small .orcamento-dica id="orcamento-estimado">Estimativa base: ~$ 120.000
+                        <button type=submit .primary style="margin-top:10px;width:100%;">Criar Projeto de Breeding
 
             <table>
                 <thead>
                     <tr>
                         <th>ID
+                        <th>Pokemon
                         <th>Natureza
                         <th>IVs Alvo
-                        <th>Orçamento ($)
+                        <th>Orcamento ($)
                         <th>Gasto Atual ($)
                         <th>Status
-                        <th>Ações
+                        <th>Acoes
                 <tbody>
-                    $forall Entity pid p <- projetos
+                    $forall Entity bid b <- projetos
                         <tr>
-                            <td>##{fromSqlKey pid}
-                            <td>#{projetoBreedingNaturezaAlvo p}
-                            <td><strong>#{projetoBreedingIvsAlvo p}</strong>
-                            <td>$ #{projetoBreedingOrcamentoEstimado p}
-                            <td>$ #{projetoBreedingCustoAtual p}
-                            <td>#{projetoBreedingStatus p}
+                            <td>##{show (fromSqlKey bid)}
+                            <td><strong>#{buscarNomeEspecie especies (projetoBreedingEspecieId b)}</strong>
+                            <td>#{projetoBreedingNaturezaAlvo b}
+                            <td>#{projetoBreedingIvsAlvo b}
+                            <td>$ #{projetoBreedingOrcamentoEstimado b}
+                            <td>$ #{projetoBreedingCustoAtual b}
+                            <td>#{projetoBreedingStatus b}
                             <td>
-                                <a href=@{BreedingDetalheR pid}>Árvore / Etapas
-                                |
-                                <form method=post action=@{BreedingDeleteR pid} style="display:inline;">
-                                    <button type=submit .danger>Excluir
+                                <div .acoes-linha>
+                                    <a href=@{BreedingDetalheR bid}>Arvore / Etapas
+                                    <span>|
+                                    <form method=post action=@{BreedingDeleteR bid} style="display:inline;">
+                                        <button type=submit .danger>Excluir
         |]
-
         toWidget [julius|
-            const inputBusca = document.getElementById("pokemon-busca");
-            const hiddenId = document.getElementById("pokemon-especie-id");
-            const listaBox = document.getElementById("pokemon-sugestoes");
+            const inputPokeB = document.getElementById("input-pokemon-breeding");
+            const sugBoxB = document.getElementById("breeding-pokemon-sugestoes");
+            const prevImgB = document.getElementById("breeding-preview-img");
+            const prevTxtB = document.getElementById("breeding-preview-texto");
+            const inputEspecieId = document.getElementById("breeding-especie-id");
 
-            if (inputBusca && hiddenId && listaBox) {
-                inputBusca.addEventListener("input", async () => {
-                    const q = inputBusca.value.trim();
-                    hiddenId.value = "";
-                    listaBox.innerHTML = "";
-                    if (!q) return;
+            function sincronizarEspecieId(nomeBruto) {
+                if (!inputEspecieId) return;
+                const limpo = (nomeBruto || "").trim().toLowerCase();
+                const opt = Array.from(document.querySelectorAll("#lista-especies-salvas option"))
+                    .find((o) => (o.value || "").trim().toLowerCase() === limpo);
+                inputEspecieId.value = opt && opt.dataset.id ? opt.dataset.id : "";
+            }
+        
+            function atualizarPreviewPokemon(nomeBruto) {
+                if (!prevImgB || !prevTxtB) return;
+                const limpo = (nomeBruto || "").trim().toLowerCase();
+                if (!limpo) {
+                    prevImgB.style.display = "none";
+                    prevImgB.src = "";
+                    prevTxtB.textContent = "Nenhum Pokemon selecionado";
+                    return;
+                }
+                prevTxtB.textContent = "Selecionado: " + limpo.charAt(0).toUpperCase() + limpo.slice(1);
+                prevImgB.style.display = "inline-block";
+                prevImgB.src = `https://img.pokemondb.net/sprites/black-white/anim/normal/${encodeURIComponent(limpo)}.gif`;
+                prevImgB.onerror = () => {
+                    prevImgB.onerror = null;
+                    prevImgB.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${encodeURIComponent(limpo)}.png`;
+                };
+            }
 
-                    const resp = await fetch(`/api/especies/buscar?q=${encodeURIComponent(q)}`);
-                    if (!resp.ok) return;
-                    const data = await resp.json();
+            if (inputPokeB) {
+                let timerB = null;
+                const aoAtualizarCampo = () => {
+                    atualizarPreviewPokemon(inputPokeB.value);
+                    sincronizarEspecieId(inputPokeB.value);
+                };
 
-                    for (const item of data.resultados || []) {
-                        const btn = document.createElement("button");
-                        btn.type = "button";
-                        btn.className = "sugestao-item";
-                        btn.textContent = item.nome;
-                        btn.addEventListener("click", () => {
-                            inputBusca.value = item.nome;
-                            hiddenId.value = item.id;
-                            listaBox.innerHTML = "";
-                        });
-                        listaBox.appendChild(btn);
+                inputPokeB.addEventListener("change", aoAtualizarCampo);
+                inputPokeB.addEventListener("input", () => {
+                    aoAtualizarCampo();
+                    if (!sugBoxB) return;
+                    clearTimeout(timerB);
+                    const q = inputPokeB.value.trim();
+                    if (q.length < 2) {
+                        sugBoxB.innerHTML = "";
+                        sugBoxB.style.display = "none";
+                        return;
                     }
+                    timerB = setTimeout(async () => {
+                        const resp = await fetch(`/api/especies/sugerir?q=${encodeURIComponent(q)}`);
+                        if (!resp.ok) return;
+                        const data = await resp.json();
+                        const lista = data.sugestoes || [];
+                        if (lista.length === 0) {
+                            sugBoxB.innerHTML = "";
+                            sugBoxB.style.display = "none";
+                            return;
+                        }
+                        sugBoxB.innerHTML = lista.map((p) => `
+                            <div class="sugestao-item" data-nome="${p.nome}" ${p.id ? `data-id="${p.id}"` : ""} style="display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;">
+                                <img src="${p.sprite2d}" width="32" height="32" style="image-rendering:pixelated;">
+                                <span><strong>#${p.dexFmt}</strong> ${p.nomeFmt}</span>
+                            </div>
+                        `).join("");
+                        sugBoxB.style.display = "block";
+                        sugBoxB.querySelectorAll(".sugestao-item").forEach((el) => {
+                            el.addEventListener("click", () => {
+                                inputPokeB.value = el.dataset.nome;
+                                sugBoxB.style.display = "none";
+                                atualizarPreviewPokemon(el.dataset.nome);
+                                if (inputEspecieId) {
+                                    inputEspecieId.value = el.dataset.id || "";
+                                    if (!inputEspecieId.value) {
+                                        sincronizarEspecieId(el.dataset.nome);
+                                    }
+                                }
+                            });
+                        });
+                    }, 220);
                 });
             }
 
             const ivIds = ["iv-hp", "iv-atk", "iv-def", "iv-spa", "iv-spd", "iv-spe"];
             const ivInputs = ivIds.map((id) => document.getElementById(id)).filter(Boolean);
-            const ivTotalBox = document.getElementById("iv-total-box");
-            const ivHidden = document.getElementById("ivs-alvo-hidden");
+            const totalEl = document.getElementById("iv-total-valor");
+            const alvoEl = document.getElementById("iv-alvo-label");
+            const ivsHidden = document.getElementById("ivs-alvo-hidden");
 
-            function atualizarIVs() {
-                if (ivInputs.length !== 6) return;
-                let soma = 0;
-                const partes = ivInputs.map((inp) => {
-                    const num = parseInt(inp.value.trim(), 10);
-                    if (!isNaN(num) && num >= 0 && num <= 31) {
-                        soma += num;
-                        inp.classList.toggle("iv-31", num === 31);
-                        return String(num);
-                    } else {
-                        inp.classList.remove("iv-31");
-                        return "x";
-                    }
-                });
-                if (ivTotalBox) ivTotalBox.textContent = `${soma} / 186`;
-                if (ivHidden) ivHidden.value = partes.join("/");
+            function recalcularIvs() {
+                if (!ivInputs.length) return;
+                const vals = ivInputs.map((inp) => Math.max(0, Math.min(31, parseInt(inp.value || "0", 10) || 0)));
+                const soma = vals.reduce((acc, v) => acc + v, 0);
+                const qtd31 = vals.filter((v) => v === 31).length;
+                if (totalEl) totalEl.textContent = String(soma);
+                if (alvoEl) alvoEl.textContent = `${qtd31}x31`;
+                if (ivsHidden) ivsHidden.value = vals.join("/");
             }
 
-            ivInputs.forEach((inp) => inp.addEventListener("input", atualizarIVs));
-            atualizarIVs();
+            ivInputs.forEach((inp) => inp.addEventListener("input", recalcularIvs));
+
+            const btnFis = document.getElementById("btn-preset-fisico");
+            const btnEsp = document.getElementById("btn-preset-especial");
+            if (btnFis) {
+                btnFis.addEventListener("click", () => {
+                    const map = { "iv-hp": 31, "iv-atk": 31, "iv-def": 31, "iv-spa": 0, "iv-spd": 31, "iv-spe": 31 };
+                    Object.entries(map).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
+                    recalcularIvs();
+                });
+            }
+            if (btnEsp) {
+                btnEsp.addEventListener("click", () => {
+                    const map = { "iv-hp": 31, "iv-atk": 0, "iv-def": 31, "iv-spa": 31, "iv-spd": 31, "iv-spe": 31 };
+                    Object.entries(map).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
+                    recalcularIvs();
+                });
+            }
+            recalcularIvs();
         |]
 
+postEtapaDeleteR :: EtapaBreedingId -> Handler Html
+postEtapaDeleteR etId = do
+    mEtapa <- runDB $ get etId
+    case mEtapa of
+        Nothing -> notFound
+        Just et -> do
+            let pid = etapaBreedingProjetoId et
+            when (etapaBreedingConcluida et) $
+                runDB $ update pid [ProjetoBreedingCustoAtual -=. etapaBreedingCustoPokeyen et]
+            runDB $ delete etId
+            setMessage "Etapa removida!"
+            redirect (BreedingDetalheR pid)
+
+urlSpriteEspecie :: EspecieCache -> Text
+urlSpriteEspecie esp =
+    let rawUrl = maybe T.empty T.strip (especieCacheSpriteUrl esp)
+        nomeLower = T.toLower (T.strip (especieCacheNome esp))
+    in if T.null rawUrl
+           then "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/" <> nomeLower <> ".png"
+           else rawUrl
 postBreedingR :: Handler Html
 postBreedingR = do
-    tidRaw <- runInputPost (ireq intField "treinadorId")
-    eidRaw <- runInputPost (ireq intField "especieId")
-    nat <- T.strip <$> runInputPost (ireq textField "naturezaAlvo")
-    ivs <- T.strip <$> runInputPost (ireq textField "ivsAlvo")
-    orcTxt <- runInputPost (ireq textField "orcamentoEstimado")
-    let tid = toSqlKey (fromIntegral tidRaw) :: TreinadorId
-    let eid = toSqlKey (fromIntegral eidRaw) :: EspecieCacheId
-    case readMaybe (T.unpack orcTxt) :: Maybe Int of
-        Nothing -> setMessage "Erro: Orçamento inválido."
-        Just orc | orc <= 0 -> setMessage "Erro: Orçamento deve ser positivo."
-        Just orc -> do
-            _ <- runDB $ insert $ ProjetoBreeding tid eid nat ivs orc 0 "Em Planejamento"
-            setMessage "Projeto de Breeding criado! Adicione os cruzamentos da árvore."
+    (treinadorIdInt, pokemonNomeRaw, especieIdOpt, natureza, ivs, orcamento) <- runInputPost $ (,,,,,)
+        <$> ireq intField "treinadorId"
+        <*> ireq textField "pokemonNome"
+        <*> iopt intField "especieId"
+        <*> ireq textField "naturezaAlvo"
+        <*> ireq textField "ivsAlvo"
+        <*> ireq intField "orcamentoEstimado"
+
+    let nomeLimpo = T.toLower (T.strip pokemonNomeRaw)
+
+    if orcamento <= 0
+        then setMessage "Erro: Orcamento deve ser positivo."
+        else do
+            mEspecie <- case especieIdOpt of
+                Just eidInt | eidInt > 0 -> do
+                    let eid = toSqlKey (fromIntegral eidInt)
+                    mEnt <- runDB $ get eid
+                    pure $ fmap (Entity eid) mEnt
+                _ -> runDB $ selectFirst [EspecieCacheNome ==. nomeLimpo] []
+
+            eidFinal <- case mEspecie of
+                Just (Entity eid _) -> pure eid
+                Nothing -> do
+                    resApi <- liftIO $ buscarDadosPokemon nomeLimpo
+                    case resApi of
+                        Left err -> invalidArgs ["Nao foi possivel carregar o Pokemon '" <> nomeLimpo <> "': " <> err]
+                        Right d -> runDB $ insert $ EspecieCache
+                            (apiNumeroPokedex d)
+                            (apiNome d)
+                            (apiTipo1 d)
+                            (apiTipo2 d)
+                            (apiGrupoOvo1 d)
+                            (apiGrupoOvo2 d)
+                            (apiSpriteUrl d)
+
+            let treinadorId = toSqlKey (fromIntegral treinadorIdInt)
+            _ <- runDB $ insert $ ProjetoBreeding
+                { projetoBreedingTreinadorId       = treinadorId
+                , projetoBreedingEspecieId         = eidFinal
+                , projetoBreedingNaturezaAlvo      = natureza
+                , projetoBreedingIvsAlvo           = ivs
+                , projetoBreedingOrcamentoEstimado = orcamento
+                , projetoBreedingCustoAtual        = 0
+                , projetoBreedingStatus            = "Em Planejamento"
+                }
+            setMessage "Projeto de Breeding criado! Adicione os cruzamentos da arvore."
+
     redirect BreedingR
+    
+itemRecomendadoPorIv :: Text -> Text
+itemRecomendadoPorIv txt =
+    let t = T.toLower txt
+    in if "hp" `T.isInfixOf` t
+           then "Power Weight"
+       else if ("atk" `T.isInfixOf` t) && not ("sp" `T.isInfixOf` t)
+           then "Power Bracer"
+       else if ("def" `T.isInfixOf` t) && not ("sp" `T.isInfixOf` t)
+           then "Power Belt"
+       else if ("spa" `T.isInfixOf` t) || ("sp. atk" `T.isInfixOf` t) || ("atq" `T.isInfixOf` t)
+           then "Power Lens"
+       else if ("spd" `T.isInfixOf` t) || ("sp. def" `T.isInfixOf` t)
+           then "Power Band"
+       else if ("spe" `T.isInfixOf` t) || ("vel" `T.isInfixOf` t)
+           then "Power Anklet"
+       else if ("nature" `T.isInfixOf` t) || ("natureza" `T.isInfixOf` t) || ("everstone" `T.isInfixOf` t)
+           then "Everstone"
+       else "Nenhum item IV"
 
 getBreedingDetalheR :: ProjetoBreedingId -> Handler Html
 getBreedingDetalheR pid = do
     proj <- runDB $ get404 pid
     especie <- runDB $ get404 (projetoBreedingEspecieId proj)
     etapas <- runDB $ selectList [EtapaBreedingProjetoId ==. pid] [Asc EtapaBreedingId]
+    let spriteAlvo = urlSpriteEspecie especie
+    let nomeAlvo = T.toTitle (especieCacheNome especie)
     defaultLayout $ do
-        setTitle "Árvore de Breeding"
+        setTitle "Arvore de Breeding"
         [whamlet|
-            <h1>Breeding: #{T.toTitle (especieCacheNome especie)} (#{projetoBreedingIvsAlvo proj})
-            <p>
-                <strong>Egg Groups (PokéAPI):</strong> #{especieCacheGrupoOvo1 especie}
-                $maybe g2 <- especieCacheGrupoOvo2 especie
-                    / #{g2}
-                | <strong>Natureza:</strong> #{projetoBreedingNaturezaAlvo proj}
-                | <strong>Gasto:</strong> $ #{projetoBreedingCustoAtual proj} / $ #{projetoBreedingOrcamentoEstimado proj}
-
-            <h3>Adicionar Cruzamento (Etapa da Árvore)
-            <form method=post action=@{BreedingDetalheR pid} .form-grid>
+            <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px;">
+                <img src=#{spriteAlvo} alt=#{nomeAlvo} width=56 height=56 style="image-rendering:pixelated;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:4px;">
+                <div>
+                    <h1 style="margin:0;">Breeding: #{nomeAlvo} (#{projetoBreedingIvsAlvo proj})
+                    <p style="margin:4px 0 0 0;">
+                        <strong>Egg Groups (PokeAPI):</strong> #{especieCacheGrupoOvo1 especie}
+                        $maybe g2 <- especieCacheGrupoOvo2 especie
+                            / #{g2}
+                        <strong>Natureza:</strong> #{projetoBreedingNaturezaAlvo proj}
+                        <strong>Gasto:</strong> #{projetoBreedingCustoAtual proj} / #{projetoBreedingOrcamentoEstimado proj} Pokeyen
+            <h3>Adicionar Cruzamento (Etapa da Arvore)
+            <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:10px;font-size:13px;color:#cbd5e1;">
+                <span>Item IV (Brace / Everstone): <strong>10.000</strong>
+                <span>Genero (quando forcado): <strong>5.000</strong>
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input type=checkbox id="chk-custo-genero">
+                    <span>Incluir Genero (+5.000)
+                <span id="dica-item-auto" style="color:#94a3b8;">
+                    Dica: informe o IV em Pai/Mae (ex: 31 Spe) para sugerir o item.
+            <form method=post action=@{BreedingDetalheR pid} .form-grid id="form-add-etapa">
                 <input type=text name=geracao placeholder="Etapa (ex: 1x31 + 1x31 -> 2x31)" required>
-                <input type=text name=paiDescricao placeholder="Pai (ex: Gible 31 Atk)" required>
-                <input type=text name=maeDescricao placeholder="Mãe (ex: Gible 31 Spe)" required>
-                <input type=text name=itemUsado placeholder="Itens (ex: Power Bracer + Power Anklet)" required>
-                <input type=number name=custoPokeyen placeholder="Custo Itens + Sexo ($)" required>
-                <button type=submit>Adicionar Cruzamento
-
+                <input type=text id="input-pai-etapa" name=paiDescricao placeholder="Pai + IV (ex: Gible 31 Atk)" required>
+                <input type=text id="input-mae-etapa" name=maeDescricao placeholder="Mae + IV (ex: Gible 31 Spe)" required>
+                <input type=text id="input-item-etapa" name=itemUsado placeholder="Item (ex: Power Bracer - 10.000)" required>
+                <input type=number id="input-custo-etapa" name=custoPokeyen min=0 step=5000 placeholder="Custo (10000 / 15000)" required>
+                <button type=submit .primary>Adicionar Cruzamento
             <table>
                 <thead>
                     <tr>
                         <th>Etapa
-                        <th>Pai
-                        <th>Mãe
-                        <th>Itens Usados
-                        <th>Custo ($)
-                        <th>Status
+                        <th>Pokemon / IV
+                        <th>Item (10k) &amp; Genero (5k)
+                        <th>Custo
+                        <th>Status / Acoes
                 <tbody>
                     $forall Entity etId et <- etapas
                         <tr>
-                            <td>#{etapaBreedingGeracao et}
-                            <td>#{etapaBreedingPaiDescricao et}
-                            <td>#{etapaBreedingMaeDescricao et}
-                            <td>#{etapaBreedingItemUsado et}
-                            <td>$ #{etapaBreedingCustoPokeyen et}
+                            <td><strong>#{etapaBreedingGeracao et}</strong>
                             <td>
-                                $if etapaBreedingConcluida et
-                                    <span .badge>Cruzamento Concluído
-                                $else
-                                    <form method=post action=@{EtapaConcluirR etId}>
-                                        <button type=submit .success>Concluir & Debitar Saldo
+                                <div style="display:flex;align-items:center;gap:10px;">
+                                    <img src=#{spriteAlvo} alt=#{nomeAlvo} width=40 height=40 style="image-rendering:pixelated;">
+                                    <div>
+                                        <div><strong>#{nomeAlvo}</strong>
+                                        <div style="font-size:13px;"><strong>Pai:</strong> #{etapaBreedingPaiDescricao et}
+                                        <div style="font-size:13px;"><strong>Mae:</strong> #{etapaBreedingMaeDescricao et}
+                            <td>
+                                <div><strong>Usado:</strong> #{etapaBreedingItemUsado et}
+                                <div style="font-size:12px;color:#94a3b8;">Sugestao: #{itemRecomendadoPorIv (etapaBreedingPaiDescricao et)} | Genero: 5.000
+                            <td>
+                                <strong>#{etapaBreedingCustoPokeyen et}</strong>
+                            <td>
+                                <div .acoes-linha>
+                                    $if etapaBreedingConcluida et
+                                        <span .badge>Cruzamento Concluido
+                                    $else
+                                        <form method=post action=@{EtapaConcluirR etId} style="display:inline;">
+                                            <button type=submit .success>Concluir &amp; Debitar Saldo
+                                        <form method=post action=@{EtapaDeleteR etId} style="display:inline;">
+                                            <button type=submit .danger>Remover
             <p><a href=@{BreedingR}>Voltar aos Projetos
+        |]
+        toWidget [julius|
+            const inpPai = document.getElementById("input-pai-etapa");
+            const inpMae = document.getElementById("input-mae-etapa");
+            const inpItem = document.getElementById("input-item-etapa");
+            const inpCusto = document.getElementById("input-custo-etapa");
+            const chkGenero = document.getElementById("chk-custo-genero");
+            const dicaItem = document.getElementById("dica-item-auto");
+
+            function detectarPowerItem(texto) {
+                const t = (texto || "").toLowerCase();
+                if (t.includes("hp")) return { nome: "Power Weight", custo: 10000 };
+                if (t.includes("atk") && !t.includes("sp")) return { nome: "Power Bracer", custo: 10000 };
+                if (t.includes("def") && !t.includes("sp")) return { nome: "Power Belt", custo: 10000 };
+                if (t.includes("spa") || t.includes("sp. atk") || t.includes("atq")) return { nome: "Power Lens", custo: 10000 };
+                if (t.includes("spd") || t.includes("sp. def")) return { nome: "Power Band", custo: 10000 };
+                if (t.includes("spe") || t.includes("vel")) return { nome: "Power Anklet", custo: 10000 };
+                if (t.includes("nature") || t.includes("natureza") || t.includes("everstone")) return { nome: "Everstone", custo: 10000 };
+                return null;
+            }
+
+            function atualizarSugestaoEtapa() {
+                const combinado = `${inpPai ? inpPai.value : ""} ${inpMae ? inpMae.value : ""}`;
+                const info = detectarPowerItem(combinado);
+                const custoGenero = (chkGenero && chkGenero.checked) ? 5000 : 0;
+
+                if (info) {
+                    if (dicaItem) {
+                        dicaItem.textContent = `Sugestao: ${info.nome} (10.000)${custoGenero > 0 ? " + Genero (5.000)" : ""}`;
+                    }
+                    if (inpItem && !inpItem.dataset.editadoManualmente) {
+                        inpItem.value = custoGenero > 0 ? `${info.nome} + Genero` : info.nome;
+                    }
+                    if (inpCusto && !inpCusto.dataset.editadoManualmente) {
+                        inpCusto.value = String(info.custo + custoGenero);
+                    }
+                } else if (inpCusto && !inpCusto.dataset.editadoManualmente && custoGenero > 0) {
+                    inpCusto.value = String(10000 + custoGenero);
+                }
+            }
+
+            if (inpItem) inpItem.addEventListener("input", () => { inpItem.dataset.editadoManualmente = "1"; });
+            if (inpCusto) inpCusto.addEventListener("input", () => { inpCusto.dataset.editadoManualmente = "1"; });
+            if (inpPai) inpPai.addEventListener("input", atualizarSugestaoEtapa);
+            if (inpMae) inpMae.addEventListener("input", atualizarSugestaoEtapa);
+            if (chkGenero) chkGenero.addEventListener("change", atualizarSugestaoEtapa);
         |]
 
 postBreedingDetalheR :: ProjetoBreedingId -> Handler Html
 postBreedingDetalheR pid = do
     _ <- runDB $ get404 pid
-    ger <- T.strip <$> runInputPost (ireq textField "geracao")
-    pai <- T.strip <$> runInputPost (ireq textField "paiDescricao")
-    mae <- T.strip <$> runInputPost (ireq textField "maeDescricao")
-    item <- T.strip <$> runInputPost (ireq textField "itemUsado")
-    custoTxt <- runInputPost (ireq textField "custoPokeyen")
-    case readMaybe (T.unpack custoTxt) :: Maybe Int of
-        Nothing -> setMessage "Erro: Custo inválido."
-        Just custo | custo < 0 -> setMessage "Erro: Custo não pode ser negativo."
-        Just custo -> do
-            runDB $ do
-                _ <- insert $ EtapaBreeding pid ger pai mae item custo False
-                update pid [ProjetoBreedingCustoAtual +=. custo, ProjetoBreedingStatus =. "Em Andamento"]
-            setMessage "Cruzamento adicionado e custo somado ao projeto!"
+    (geracao, paiDesc, maeDesc, itemUsado, custo) <- runInputPost $ (,,,,)
+        <$> ireq textField "geracao"
+        <*> ireq textField "paiDescricao"
+        <*> ireq textField "maeDescricao"
+        <*> ireq textField "itemUsado"
+        <*> ireq intField "custoPokeyen"
+
+    _ <- runDB $ insert $ EtapaBreeding
+        { etapaBreedingProjetoId     = pid
+        , etapaBreedingGeracao      = T.strip geracao
+        , etapaBreedingPaiDescricao = T.strip paiDesc
+        , etapaBreedingMaeDescricao = T.strip maeDesc
+        , etapaBreedingItemUsado    = T.strip itemUsado
+        , etapaBreedingCustoPokeyen = custo
+        , etapaBreedingConcluida    = False
+        }
+    setMessage "Cruzamento adicionado!"
     redirect (BreedingDetalheR pid)
 
 postEtapaConcluirR :: EtapaBreedingId -> Handler Html
@@ -585,12 +844,13 @@ postEtapaConcluirR etId = do
     let pid = etapaBreedingProjetoId et
     proj <- runDB $ get404 pid
     if etapaBreedingConcluida et
-        then setMessage "Esta etapa já foi concluída."
+        then setMessage "Esta etapa ja foi concluida."
         else do
             runDB $ do
                 update etId [EtapaBreedingConcluida =. True]
+                update pid [ProjetoBreedingCustoAtual +=. etapaBreedingCustoPokeyen et]
                 update (projetoBreedingTreinadorId proj) [TreinadorSaldoPokeyen -=. etapaBreedingCustoPokeyen et]
-            setMessage "Cruzamento concluído e valor debitado do saldo do treinador!"
+            setMessage "Cruzamento concluido e valor debitado do saldo do treinador!"
     redirect (BreedingDetalheR pid)
 
 postBreedingDeleteR :: ProjetoBreedingId -> Handler Html
@@ -598,7 +858,7 @@ postBreedingDeleteR pid = do
     runDB $ do
         deleteWhere [EtapaBreedingProjetoId ==. pid]
         delete pid
-    setMessage "Projeto de breeding excluído."
+    setMessage "Projeto de breeding excluido."
     redirect BreedingR
 
 -- ==========================================

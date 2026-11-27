@@ -35,6 +35,7 @@ mkYesodData "App" [parseRoutes|
 /breeding/#ProjetoBreedingId            BreedingDetalheR    GET POST
 /breeding/#ProjetoBreedingId/excluir    BreedingDeleteR     POST
 /etapas/#EtapaBreedingId/concluir       EtapaConcluirR      POST
+/etapas/#EtapaBreedingId/excluir       EtapaDeleteR        POST
 
 -- CRUD Rotas de Farm, Equipes e Sessões de Rerun
 /rotas                                  RotasR              GET POST
@@ -288,6 +289,11 @@ instance Yesod App where
                     font-size: 11px
                     color: #e2e8f0
                     text-align: center
+                .pokemmo-slot-egg
+                    font-size: 11px
+                    color: #fde047
+                    text-align: center
+                    margin-top: 2px
                 .slot-delete-form
                     position: absolute
                     top: 3px
@@ -365,21 +371,85 @@ instance Yesod App where
                     margin: 5px 0
                     font-size: 13px
                     color: #cbd5e1
+                .breeding-card-form
+                    margin-bottom: 20px
                 .breeding-form-grid
                     display: grid
-                    grid-template-columns: repeat(3, minmax(180px, 1fr))
+                    grid-template-columns: repeat(3, minmax(200px, 1fr))
                     gap: 14px
                     align-items: start
-                .breeding-form-grid select,
-                .breeding-form-grid input
+                    margin-bottom: 14px
+                .campo-grupo
+                    display: flex
+                    flex-direction: column
+                    gap: 6px
+                .campo-grupo select,
+                .campo-grupo input
                     width: 100%
                     height: 40px
                     box-sizing: border-box
-                .pokemmo-slot-egg
-                  font-size: 11px
-                  color: #fde047
-                  text-align: center
-                  margin-top: 2px
+                .pokemon-preview-box
+                    display: flex
+                    align-items: center
+                    gap: 8px
+                    min-height: 42px
+                    padding: 6px 10px
+                    background: #1e1b1a
+                    border: 1px solid #475569
+                    border-radius: 6px
+                    font-size: 13px
+                .breeding-mid-row
+                    display: grid
+                    grid-template-columns: 2fr 1fr
+                    gap: 14px
+                    align-items: start
+                .ivs-box,
+                .orcamento-box
+                    background: #1e293b
+                    border: 1px solid #334155
+                    border-radius: 8px
+                    padding: 12px
+                .ivs-header
+                    display: flex
+                    justify-content: space-between
+                    align-items: center
+                    flex-wrap: wrap
+                    gap: 8px
+                    margin-bottom: 10px
+                .ivs-presets
+                    display: flex
+                    gap: 6px
+                .ivs-grid-6
+                    display: grid
+                    grid-template-columns: repeat(6, 1fr)
+                    gap: 8px
+                    margin-bottom: 10px
+                .ivs-grid-6 label
+                    display: flex
+                    flex-direction: column
+                    gap: 4px
+                    font-size: 12px
+                .ivs-grid-6 input
+                    width: 100%
+                    height: 36px
+                    box-sizing: border-box
+                .ivs-resumo
+                    display: flex
+                    justify-content: space-between
+                    font-size: 13px
+                    padding-top: 8px
+                    border-top: 1px solid #334155
+                .orcamento-box
+                    display: flex
+                    flex-direction: column
+                    gap: 6px
+                .orcamento-box input
+                    width: 100%
+                    height: 40px
+                    box-sizing: border-box
+                .orcamento-dica
+                    color: #94a3b8
+                    font-size: 12px
             |]
             widget
         withUrlRenderer [hamlet|
