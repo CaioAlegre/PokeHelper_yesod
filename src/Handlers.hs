@@ -678,25 +678,29 @@ postBreedingR = do
             setMessage "Projeto de Breeding criado! Adicione os cruzamentos da arvore."
 
     redirect BreedingR
-    
+
 itemRecomendadoPorIv :: Text -> Text
 itemRecomendadoPorIv txt =
     let t = T.toLower txt
-    in if "hp" `T.isInfixOf` t
-           then "Power Weight"
-       else if ("atk" `T.isInfixOf` t) && not ("sp" `T.isInfixOf` t)
-           then "Power Bracer"
-       else if ("def" `T.isInfixOf` t) && not ("sp" `T.isInfixOf` t)
-           then "Power Belt"
-       else if ("spa" `T.isInfixOf` t) || ("sp. atk" `T.isInfixOf` t) || ("atq" `T.isInfixOf` t)
-           then "Power Lens"
-       else if ("spd" `T.isInfixOf` t) || ("sp. def" `T.isInfixOf` t)
-           then "Power Band"
-       else if ("spe" `T.isInfixOf` t) || ("vel" `T.isInfixOf` t)
-           then "Power Anklet"
+    in if ("hp" `T.isInfixOf` t) || ("vida" `T.isInfixOf` t) || ("ps" `T.isInfixOf` t)
+           then "Power Weight (HP - 10.000)"
+       else if (("atk" `T.isInfixOf` t) || ("ataque" `T.isInfixOf` t) || ("atq" `T.isInfixOf` t))
+               && not ("sp" `T.isInfixOf` t) && not ("esp" `T.isInfixOf` t)
+           then "Power Bracer (Atk - 10.000)"
+       else if (("def" `T.isInfixOf` t) || ("defesa" `T.isInfixOf` t))
+               && not ("sp" `T.isInfixOf` t) && not ("esp" `T.isInfixOf` t)
+           then "Power Belt (Def - 10.000)"
+       else if ("spa" `T.isInfixOf` t) || ("sp. atk" `T.isInfixOf` t) || ("sp atk" `T.isInfixOf` t)
+               || ("ataque especial" `T.isInfixOf` t) || ("atq esp" `T.isInfixOf` t)
+           then "Power Lens (SpA - 10.000)"
+       else if ("spd" `T.isInfixOf` t) || ("sp. def" `T.isInfixOf` t) || ("sp def" `T.isInfixOf` t)
+               || ("defesa especial" `T.isInfixOf` t) || ("def esp" `T.isInfixOf` t)
+           then "Power Band (SpD - 10.000)"
+       else if ("spe" `T.isInfixOf` t) || ("speed" `T.isInfixOf` t) || ("vel" `T.isInfixOf` t)
+           then "Power Anklet (Spe - 10.000)"
        else if ("nature" `T.isInfixOf` t) || ("natureza" `T.isInfixOf` t) || ("everstone" `T.isInfixOf` t)
-           then "Everstone"
-       else "Nenhum item IV"
+           then "Everstone (Natureza - 10.000)"
+       else "Informe o IV (ex: 31 Atk ou 31 Ataque)"
 
 getBreedingDetalheR :: ProjetoBreedingId -> Handler Html
 getBreedingDetalheR pid = do
